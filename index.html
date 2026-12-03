@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DELTA FORCE — Desert Storm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="compass"><div id="compassStrip"></div><div id="compassCenter"></div></div>
+
+  <div id="objective">
+    <div id="objectiveTitle">ОПЕРАЦИЯ: ПУСТЫННАЯ БУРЯ</div>
+    <div id="objectiveText">УСТРАНИТЬ ВСЕХ ПРОТИВНИКОВ — ВОЛНА <span id="waveNum">1</span></div>
+    <div id="hostileCount">ВРАГОВ: <span id="hostilesLeft">0</span></div>
+  </div>
+
+  <div id="crosshair">
+    <span class="ch ch-t"></span><span class="ch ch-b"></span>
+    <span class="ch ch-l"></span><span class="ch ch-r"></span>
+    <span class="ch-dot"></span>
+  </div>
+  <div id="hitmarker">
+    <span></span><span></span><span></span><span></span>
+  </div>
+
+  <div id="bottomLeft">
+    <div id="minimapWrap"><canvas id="minimap" width="170" height="170"></canvas></div>
+    <div id="statusBars">
+      <div class="barRow"><span class="barLabel">HP</span><div class="bar"><div id="hpFill"></div></div><span id="hpText">100</span></div>
+      <div class="barRow"><span class="barLabel">AR</span><div class="bar"><div id="armorFill"></div></div><span id="armorText">50</span></div>
+    </div>
+  </div>
+
+  <div id="bottomRight">
+    <div id="weaponName">M4A1 CARBINE</div>
+    <div id="ammo"><span id="ammoMag">30</span><span id="ammoSep">/</span><span id="ammoReserve">120</span></div>
+    <div id="fireMode">AUTO</div>
+  </div>
+
+  <div id="killfeed"></div>
+  <div id="scoreBox">ОЧКИ <span id="score">0</span></div>
+  <div id="waveBanner" class="hidden"></div>
+  <div id="reloadHint" class="hidden">R — ПЕРЕЗАРЯДКА</div>
+  <div id="lowHpPulse"></div>
+</div>
+
+<div id="vignette"></div>
+<div id="damageFlash"></div>
+
+<!-- ============ МЕНЮ ============ -->
+<div id="menu" class="overlay">
+  <div class="menuInner">
+    <div class="menuTag">// ТАКТИЧЕСКИЙ ШУТЕР</div>
+    <h1 class="logo">DELTA<span>FORCE</span></h1>
+    <div class="logoSub">DESERT STORM</div>
+    <nav class="menuNav">
+      <button class="mbtn primary" id="btnStart">НАЧАТЬ ОПЕРАЦИЮ</button>
+      <button class="mbtn" id="btnSettings">НАСТРОЙКИ</button>
+      <button class="mbtn" id="btnHelp">БРИФИНГ</button>
+    </nav>
+    <div class="menuFooter">WASD — движение &nbsp;•&nbsp; ЛКМ — огонь &nbsp;•&nbsp; ПКМ — прицел &nbsp;•&nbsp; R — перезарядка &nbsp;•&nbsp; Shift — бег</div>
+  </div>
+</div>
+
+<div id="settings" class="overlay hidden">
+  <div class="panel">
+    <h2>НАСТРОЙКИ</h2>
+    <div class="setRow">
+      <label>Чувствительность мыши <span id="sensVal">1.0</span></label>
+      <input type="range" id="sens" min="0.2" max="3" step="0.1" value="1">
+    </div>
+    <div class="setRow">
+      <label>Поле зрения (FOV) <span id="fovVal">75</span></label>
+      <input type="range" id="fov" min="60" max="110" step="1" value="75">
+    </div>
+    <div class="setRow">
+      <label>Захват мыши (если камера не крутится — включите «БЕЗ ЗАХВАТА»)</label>
+      <div class="qualityBtns" id="lockBtns">
+        <button data-lock="on">ЗАХВАТ</button>
+        <button data-lock="off">БЕЗ ЗАХВАТА</button>
+      </div>
+    </div>
+    <div class="setRow">
+      <label>Качество графики</label>
+      <div class="qualityBtns">
+        <button data-q="low">LOW</button>
+        <button data-q="medium">MEDIUM</button>
+        <button data-q="high" class="active">HIGH</button>
+        <button data-q="ultra">ULTRA</button>
+      </div>
+    </div>
+    <button class="mbtn back" id="btnSettingsBack">НАЗАД</button>
+  </div>
+</div>
+
+<div id="help" class="overlay hidden">
+  <div class="panel">
+    <h2>БРИФИНГ</h2>
+    <ul class="brief">
+      <li><b>Задача:</b> зачистить комплекс от волн противника. Выживи как можно дольше.</li>
+      <li><b>WASD</b> — движение, <b>Shift</b> — бег, <b>Space</b> — прыжок, <b>C</b> — присесть.</li>
+      <li><b>ЛКМ</b> — огонь, <b>ПКМ</b> — прицеливание, <b>R</b> — перезарядка.</li>
+      <li><b>1</b> — винтовка M4A1, <b>2</b> — пистолет M9.</li>
+      <li>Выстрелы в голову наносят критический урон.</li>
+      <li>Здоровье восстанавливается вне боя. Броня поглощает урон.</li>
+    </ul>
+    <button class="mbtn back" id="btnHelpBack">НАЗАД</button>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>ПАУЗА</h2>
+    <nav class="menuNav">
+      <button class="mbtn primary" id="btnResume">ПРОДОЛЖИТЬ</button>
+      <button class="mbtn" id="btnPauseRestart">РЕСТАРТ</button>
+      <button class="mbtn" id="btnQuit">В ГЛАВНОЕ МЕНЮ</button>
+    </nav>
+  </div>
+</div>
+
+<div id="death" class="overlay hidden">
+  <div class="panel deathPanel">
+    <h2 class="deathTitle">ОПЕРАЦИЯ ПРОВАЛЕНА</h2>
+    <div class="stats">
+      <div class="stat"><span id="statScore">0</span><label>ОЧКИ</label></div>
+      <div class="stat"><span id="statKills">0</span><label>УБИЙСТВ</label></div>
+      <div class="stat"><span id="statHeadshots">0</span><label>В ГОЛОВУ</label></div>
+      <div class="stat"><span id="statWaves">1</span><label>ВОЛН</label></div>
+    </div>
+    <nav class="menuNav">
+      <button class="mbtn primary" id="btnRetry">ПОВТОРИТЬ</button>
+      <button class="mbtn" id="btnDeathQuit">В ГЛАВНОЕ МЕНЮ</button>
+    </nav>
+  </div>
+</div>
+
+<div id="loading" class="overlay">
+  <div class="loadingInner">
+    <div class="loadingLogo">DELTA FORCE</div>
+    <div class="loadingBar"><div id="loadingFill"></div></div>
+    <div class="loadingText">ЗАГРУЗКА ОПЕРАЦИИ...</div>
+  </div>
+</div>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
