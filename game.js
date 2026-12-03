@@ -16,6 +16,7 @@ const settings = {
   sensitivity: parseFloat(localStorage.getItem('df_sens') || '1'),
   fov: parseFloat(localStorage.getItem('df_fov') || '75'),
   quality: localStorage.getItem('df_quality') || 'high',
+  noLock: localStorage.getItem('df_nolock') === '1',
 };
 
 // ============================== CORE ==============================
@@ -1118,21 +1119,43 @@ addEventListener('mouseup', e => {
 });
 addEventListener('contextmenu', e => e.preventDefault());
 
+const mousePos = { x: innerWidth / 2, y: innerHeight / 2 };
+
 addEventListener('mousemove', e => {
-  if (state.mode !== 'playing' || document.pointerLockElement !== canvas) return;
+  mousePos.x = e.clientX; mousePos.y = e.clientY;
+  if (state.mode !== 'playing' || settings.noLock || document.pointerLockElement !== canvas) return;
   const sens = settings.sensitivity * 0.0021 * (state.ads ? 0.65 : 1);
   player.yaw -= e.movementX * sens;
   player.pitch -= e.movementY * sens;
   player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
 });
 
+function updateFreeLook(dt) {
+  const nx = (mousePos.x / innerWidth) * 2 - 1;
+  const ny = (mousePos.y / innerHeight) * 2 - 1;
+  const dead = 0.12;
+  const ax = Math.abs(nx) < dead ? 0 : (nx - Math.sign(nx) * dead) / (1 - dead);
+  const ay = Math.abs(ny) < dead ? 0 : (ny - Math.sign(ny) * dead) / (1 - dead);
+  player.yaw -= ax * 2.6 * dt * settings.sensitivity;
+  player.pitch -= ay * 1.4 * dt * settings.sensitivity;
+  player.pitch = Math.max(-1.45, Math.min(1.45, player.pitch));
+}
+
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && state.mode === 'playing') pauseGame();
+  if (!settings.noLock && document.pointerLockElement !== canvas && state.mode === 'playing') pauseGame();
 });
 
 canvas.addEventListener('click', () => {
-  if (state.mode === 'playing' && document.pointerLockElement !== canvas) canvas.requestPointerLock();
+  if (state.mode === 'playing' && !settings.noLock && document.pointerLockElement !== canvas) canvas.requestPointerLock();
 });
+
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && state.mode === 'playing') pauseGame();
+});
+
+function applyCursor() {
+  canvas.style.cursor = (state.mode === 'playing' && settings.noLock) ? 'none' : 'default';
+}
 
 // ============================== STATE FLOW ==============================
 function clearGame() {
@@ -1172,24 +1195,28 @@ function startGame() {
 
   startWave(1);
   updateHUD();
-  canvas.requestPointerLock();
+  applyCursor();
+  if (!settings.noLock) canvas.requestPointerLock();
 }
 
 function pauseGame() {
   if (state.mode !== 'playing') return;
   state.mode = 'paused';
   $('pause').classList.remove('hidden');
+  applyCursor();
   document.exitPointerLock?.();
 }
 
 function resumeGame() {
   state.mode = 'playing';
   $('pause').classList.add('hidden');
-  canvas.requestPointerLock();
+  applyCursor();
+  if (!settings.noLock) canvas.requestPointerLock();
 }
 
 function die() {
   state.mode = 'dead';
+  applyCursor();
   document.exitPointerLock?.();
   $('hud').classList.add('hidden');
   $('statScore').textContent = state.score;
@@ -1202,6 +1229,7 @@ function die() {
 function quitToMenu() {
   state.mode = 'menu';
   clearGame();
+  applyCursor();
   document.exitPointerLock?.();
   $('hud').classList.add('hidden');
   $('pause').classList.add('hidden');
@@ -1227,6 +1255,20 @@ fovInput.value = settings.fov; $('fovVal').textContent = settings.fov;
 sensInput.oninput = () => { settings.sensitivity = parseFloat(sensInput.value); $('sensVal').textContent = sensInput.value; localStorage.setItem('df_sens', sensInput.value); };
 fovInput.oninput = () => { settings.fov = parseFloat(fovInput.value); $('fovVal').textContent = fovInput.value; localStorage.setItem('df_fov', fovInput.value); };
 
+const lockBtnWrap = document.getElementById('lockBtns');
+function syncLockBtns() {
+  lockBtnWrap.querySelectorAll('button').forEach(b =>
+    b.classList.toggle('active', (b.dataset.lock === 'off') === settings.noLock));
+}
+lockBtnWrap.querySelectorAll('button').forEach(b => {
+  b.onclick = () => {
+    settings.noLock = b.dataset.lock === 'off';
+    localStorage.setItem('df_nolock', settings.noLock ? '1' : '0');
+    syncLockBtns();
+  };
+});
+syncLockBtns();
+
 document.querySelectorAll('.qualityBtns button').forEach(b => {
   if (b.dataset.q === settings.quality) b.classList.add('active');
   b.onclick = () => {
@@ -1248,6 +1290,7 @@ function loop() {
   perfTime += dt;
 
   if (state.mode === 'playing') {
+    if (settings.noLock) updateFreeLook(dt);
     state.ads = adsDown && !state.reloading;
     updatePlayer(dt);
     updateViewModel(dt);
