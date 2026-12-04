@@ -1,10 +1,20 @@
 # DELTA FORCE — Desert Storm
 
+<p align="center">
+  <img src="docs/screenshots/gameplay.png" alt="Геймплей DELTA FORCE — Desert Storm" width="800">
+</p>
+
 Браузерный тактический шутер от первого лица в духе Delta Force, написанный на Three.js (WebGL) без сборки и зависимостей.
 
-## Запуск
+**A browser tactical FPS in the spirit of Delta Force — Three.js/WebGL, zero build, zero dependencies.**
 
-Файлы статические — достаточно любого локального сервера:
+## ▶ Играть онлайн
+
+**[dobriunaya.github.io/deltaforce](https://dobriunaya.github.io/deltaforce/)** — разворачивается автоматически через GitHub Pages.
+
+## Запуск локально
+
+Файлы статические — достаточно любого локального сервера (или просто скачайте репозиторий):
 
 ```bash
 # Python
